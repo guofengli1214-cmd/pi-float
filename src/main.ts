@@ -565,12 +565,29 @@ async function sendPrompt(text: string, images?: ImageAttachment[]) {
   if (!trimmed && (!images || images.length === 0)) return;
 
   const imgs = images ?? [];
+  const wasStreaming = isStreaming;
   messages.push({
     id: crypto.randomUUID(),
     role: 'user',
     text: trimmed,
     images: imgs.length ? imgs : undefined,
   });
+
+  if (wasStreaming) {
+    renderMessages();
+    try {
+      const res = await api.piPrompt(trimmed, imgs, 'steer');
+      if (res && res.success === false) {
+        pushSystem(`排队失败：${String(res.error ?? '请求被拒绝')}`, true);
+      } else {
+        showToast('已加入当前对话队列 (steer)');
+      }
+    } catch (e) {
+      pushSystem(`排队失败：${String(e)}`, true);
+    }
+    return;
+  }
+
   activeAssistantMsg = {
     id: crypto.randomUUID(),
     role: 'assistant',
@@ -585,10 +602,18 @@ async function sendPrompt(text: string, images?: ImageAttachment[]) {
   updateBallState();
 
   try {
-    const res = await api.piPrompt(trimmed, imgs, isStreaming ? undefined : undefined);
+    const res = await api.piPrompt(trimmed, imgs);
     if (res && res.success === false) {
+      const errMsg = String(res.error ?? '请求被拒绝');
+      if (errMsg.toLowerCase().includes('streaming')) {
+        const retry = await api.piPrompt(trimmed, imgs, 'steer');
+        if (!retry || retry.success !== false) {
+          showToast('已加入当前对话队列 (steer)');
+          return;
+        }
+      }
       activeAssistantMsg.streaming = false;
-      activeAssistantMsg.text = `错误：${String(res.error ?? '请求被拒绝')}`;
+      activeAssistantMsg.text = `错误：${errMsg}`;
       isStreaming = false;
       renderMessages();
       updateBallState();
@@ -599,7 +624,6 @@ async function sendPrompt(text: string, images?: ImageAttachment[]) {
       updateBallState();
     }
   } catch (e) {
-    // If Pi rejected because it was already streaming, retry with steer!
     const msg = String(e);
     if (msg.toLowerCase().includes('streaming')) {
       try {

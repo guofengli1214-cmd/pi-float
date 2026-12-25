@@ -1,6 +1,6 @@
 [package]
 name = "pi-float"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Lightweight Linux floating desktop AI assistant powered by your local Pi CLI"
 license = "MIT"
