@@ -37,7 +37,7 @@ pub fn default_socket_path() -> PathBuf {
 }
 
 pub fn spawn_ipc_server(app: AppHandle, sock_path: PathBuf) {
-    tokio::spawn(async move {
+    tauri::async_runtime::spawn(async move {
         let _ = std::fs::remove_file(&sock_path);
         let listener = match UnixListener::bind(&sock_path) {
             Ok(l) => l,
@@ -56,7 +56,7 @@ pub fn spawn_ipc_server(app: AppHandle, sock_path: PathBuf) {
             match listener.accept().await {
                 Ok((stream, _)) => {
                     let app_c = app.clone();
-                    tokio::spawn(async move {
+                    tauri::async_runtime::spawn(async move {
                         handle_client(app_c, stream).await;
                     });
                 }
@@ -294,7 +294,7 @@ async fn handle_gated_input(app: &AppHandle, state: &AppState, action: ScreenAct
     let exec_res = tokio::task::spawn_blocking(move || execute_action(&action, sw, sh)).await;
     let app_clear = app.clone();
     let overlay_arc = state.overlay.clone();
-    tokio::spawn(async move {
+    tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(550)).await;
         overlay_arc.clear_ripples(&app_clear).await;
     });

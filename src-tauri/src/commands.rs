@@ -615,6 +615,10 @@ pub async fn get_diagnostics(state: tauri::State<'_, AppState>) -> Result<EnvDia
 
 pub fn apply_global_hotkeys(app: &AppHandle, cfg: &AppConfig) -> Vec<String> {
     let mut warnings = Vec::new();
+    if std::env::var("DISPLAY").unwrap_or_default().trim().is_empty() {
+        warnings.push("未检测到 DISPLAY（纯 Wayland 会话），已跳过 X11 全局快捷键注册；请在系统设置中绑定 `pi-float ctl ...` 命令".to_string());
+        return warnings;
+    }
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
